@@ -1,5 +1,5 @@
 from .errors import PascalError
-from .parser import Assign, Block, Num, UnaryOp, Var
+from .parser import Assign, Block, Num, Print, UnaryOp, Var
 
 
 class Interpreter:
@@ -12,6 +12,8 @@ class Interpreter:
         for stmt in node.statements:
             if isinstance(stmt, Block):
                 self.eval_block(stmt)
+            elif isinstance(stmt, Print):
+                print(self.eval_expr(stmt.expr))
             else:
                 self.exec_assign(stmt)
         return self.scopes.pop()
@@ -47,4 +49,13 @@ class Interpreter:
             return left * right
         if right == 0:
             raise PascalError("runtime", node.line, node.col, "division by zero")
-        return left / right
+        if node.op == "/":
+            return left / right
+        if not (isinstance(left, int) and isinstance(right, int)):
+            raise PascalError("runtime", node.line, node.col, "div/mod requires integer operands")
+        q = abs(left) // abs(right)
+        if (left < 0) != (right < 0):
+            q = -q
+        if node.op == "DIV":
+            return q
+        return left - q * right

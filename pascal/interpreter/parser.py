@@ -12,6 +12,11 @@ class Assign:
         self.expr = expr
 
 
+class Print:
+    def __init__(self, expr):
+        self.expr = expr
+
+
 class BinOp:
     def __init__(self, left, op, right, line, col):
         self.left = left
@@ -84,7 +89,7 @@ class Parser:
             stmt = self.parse_statement()
             if stmt is not None:
                 statements.append(stmt)
-        if self.current.type in ("ID", "BEGIN"):
+        if self.current.type in ("ID", "BEGIN", "PRINT"):
             tok = self.current
             raise PascalError("syntax", tok.line, tok.col, "expected ';'")
         return statements
@@ -92,9 +97,15 @@ class Parser:
     def parse_statement(self):
         if self.current.type == "BEGIN":
             return self.parse_complex_statement()
+        if self.current.type == "PRINT":
+            return self.parse_print()
         if self.current.type == "ID":
             return self.parse_assignment()
         return None
+
+    def parse_print(self):
+        self.advance()
+        return Print(self.parse_expr())
 
     def parse_assignment(self):
         var = self.advance()
@@ -111,7 +122,7 @@ class Parser:
 
     def parse_term(self):
         node = self.parse_factor()
-        while self.current.type == "OPERATOR" and self.current.value in ("*", "/"):
+        while self.current.type == "OPERATOR" and self.current.value in ("*", "/", "DIV", "MOD"):
             op = self.advance()
             node = BinOp(node, op.value, self.parse_factor(), op.line, op.col)
         return node

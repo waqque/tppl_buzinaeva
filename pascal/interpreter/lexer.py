@@ -65,8 +65,10 @@ def tokenize(code: str) -> list[Token]:
                 col += 1
             val = code[start:i]
             upper = val.upper()
-            if upper in ("BEGIN", "END"):
+            if upper in ("BEGIN", "END", "PRINT"):
                 tokens.append(Token(upper, val, start_line, start_col))
+            elif upper in ("DIV", "MOD"):
+                tokens.append(Token("OPERATOR", upper, start_line, start_col))
             else:
                 tokens.append(Token("ID", val, start_line, start_col))
             continue
