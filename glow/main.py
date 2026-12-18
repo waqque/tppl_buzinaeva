@@ -2,13 +2,13 @@ import argparse
 import sys
 from typing import Any, List, Optional
 
-from client import open_client
 from glow_lang import (
     PROTOCOL_LED_COUNT,
     ExecutionResult,
     GlowError,
     Interpreter,
     check_semantics,
+    open_device,
     parse,
     tokenize,
 )
@@ -35,11 +35,13 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 1
 
     try:
+        program = parse(tokenize(source))
+        check_semantics(program)
         if args.device is not None:
-            with open_client(args.device) as client:
-                result = run_source(source, device=client)
+            with open_device(args.device) as device:
+                result = Interpreter(device=device).run(program)
         else:
-            result = run_source(source)
+            result = Interpreter().run(program)
     except GlowError as err:
         print(f"{args.file}:\n{err}", file=sys.stderr)
         return 1
