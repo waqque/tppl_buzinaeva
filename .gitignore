@@ -5,3 +5,6 @@ __pycache__/
 .coverage
 .coverage.*
 htmlcov/
+temp_pressure.csv
+accel.csv
+
