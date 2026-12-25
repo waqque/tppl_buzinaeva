@@ -1,5 +1,6 @@
 import argparse
 import csv
+import math
 import queue
 import signal
 import socket
@@ -15,8 +16,8 @@ AUTH_OK = b"granted"
 GET_CMD = b"get"
 
 CONNECT_TIMEOUT = 1.5
-AUTH_TIMEOUT = 2.0
-IO_TIMEOUT = 1.3
+AUTH_TIMEOUT = 3.0
+IO_TIMEOUT = 2.0
 FRAGMENT_TIMEOUT = 0.25
 FLUSH_EVERY = 50
 _STOP = object()
@@ -42,6 +43,16 @@ def parse_packet(packet: bytes, cfg: ServerConfig) -> tuple | None:
     if len(packet) != cfg.packet_size or sum(packet[:-1]) % 256 != packet[-1]:
         return None
     return struct.unpack(cfg.fmt, packet[:-1])
+
+
+def is_normal_value(values: tuple, cfg: ServerConfig) -> bool:
+    if values[0] <= 0:
+        return False
+    if cfg.name == "server1":
+        _, temp, press = values
+        if not math.isfinite(temp) or not (-100.0 <= temp <= 150.0) or not (300 <= press <= 1500):
+            return False
+    return True
 
 
 def recv_packet(sock: socket.socket, size: int, deadline: float) -> bytes | None:
@@ -172,7 +183,8 @@ class Collector:
                             self.valid += 1
                     if rec is None:
                         break
-                    self.q.put(rec)
+                    if is_normal_value(rec, self.cfg):
+                        self.q.put(rec)
             except OSError:
                 pass
             finally:
@@ -192,8 +204,9 @@ class Collector:
                 item = self.q.get()
                 if item is _STOP:
                     break
-                if item not in seen:
-                    seen.add(item)
+                key = (item[0], "nan", item[2]) if len(item) == 3 and item[1] != item[1] else item
+                if key not in seen:
+                    seen.add(key)
                     writer.writerow(item)
                     with self.lock:
                         self.saved += 1
@@ -274,7 +287,8 @@ def main(argv: list[str] | None = None) -> int:
     stats = run_collection(args.duration)
     for srv in SERVERS:
         r, v, s = stats[srv.name]
-        print(f"{srv.name}: received={r}, valid={v}, saved={s}")
+        valid_pct = (v / r * 100) if r else 0.0
+        print(f"{srv.name}: received={r}, valid={v} ({valid_pct:.1f}%), saved={s}")
     return 0
 
 
